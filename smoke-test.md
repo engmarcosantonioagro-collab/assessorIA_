@@ -93,6 +93,8 @@ prints com dados pessoais em issues ou no chat do time: identifique sempre pelo 
 - [ ] Extrato OFX e CSV (fixtures anonimizadas de `apps/worker/test/fixtures`) → importa. Reimportar → 0 novos.
 - [ ] "resumo do mês" → bate com o painel.
 - [ ] "painel" → link abre o painel, vale uma vez e expira em 15 min.
+- [ ] Painel instalável: "Adicionar à Tela de Início" (iPhone/Safari) e "Instalar app" (Android/Chrome) mostram o ícone
+      **R$** e abrem em tela cheia. No iPhone, dentro do app: copie o link do WhatsApp, cole em "Link de acesso" e entre.
 - [ ] Assinatura:
       - "assinar" → checkout Stripe live (use um cartão real seu e estorne depois) → plano vira Pro pelo
         webhook.

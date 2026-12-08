@@ -1,9 +1,12 @@
-// Painel sem banco: API /web com dados fictícios em memória (porta 3001). Só para desenvolvimento.
+// Painel sem banco: API /web com dados fictícios em memória (porta 3001 ou PORT). Só para desenvolvimento.
 // Uso: pnpm --filter worker dev:web-mock  (e, em outro terminal, pnpm --filter web dev). Abra o link LOGIN impresso.
 import { DateTime } from 'luxon';
 import { buildServer } from '../src/server.js';
 import { createFakeWebDb } from '../src/test/fake-db.js';
 import { createLoginLink } from '../src/web/auth.js';
+
+// Origem do painel (checagem de Origin e links de login). Outra porta: APP_URL=http://localhost:3006
+const appUrl = process.env.APP_URL ?? 'http://localhost:3000';
 
 const fake = createFakeWebDb();
 const u = await fake.base.raw.user.create({ data: { phoneHash: 'demo', name: 'Ana Paula', termsAcceptedAt: new Date() } as never });
@@ -24,6 +27,6 @@ await fake.fin.goal.create({ data: { userId: u.id, category: 'LAZER', monthlyLim
 await fake.fin.goal.create({ data: { userId: u.id, category: 'MERCADO', monthlyLimitCents: 90000 } });
 await fake.fin.goal.create({ data: { userId: u.id, category: null, monthlyLimitCents: 250000 } });
 
-const app = await buildServer({ appSecret: 'x', verifyToken: 'x', enqueueInbound: async () => {}, web: { db: fake.db, appUrl: 'http://localhost:3000' } });
-await app.listen({ port: 3001, host: '127.0.0.1' });
-for (let i = 0; i < 3; i++) console.log('LOGIN', await createLoginLink(fake.db, u.id, 'http://localhost:3000', new Date()));
+const app = await buildServer({ appSecret: 'x', verifyToken: 'x', enqueueInbound: async () => {}, web: { db: fake.db, appUrl } });
+await app.listen({ port: Number(process.env.PORT ?? 3001), host: '127.0.0.1' });
+for (let i = 0; i < 3; i++) console.log('LOGIN', await createLoginLink(fake.db, u.id, appUrl, new Date()));
