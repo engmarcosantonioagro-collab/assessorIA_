@@ -1,0 +1,412 @@
+// Regras: migrations sempre aditivas; dinheiro em centavos (Int); datas em UTC.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OnboardingStep {
+  NEW // ainda não recebeu boas-vindas
+  AWAITING_TERMS // boas-vindas enviadas, esperando "ACEITO"
+  AWAITING_NAME
+  AWAITING_FIRST_EXPENSE
+  AWAITING_WEEKLY_OPTIN
+  DONE
+}
+
+model User {
+  id            String    @id @default(cuid())
+  /// Telefone cifrado (AES-256-GCM). Nunca logar.
+  phoneEnc      String
+  /// HMAC-SHA256 do telefone normalizado; usado para busca.
+  phoneHash     String    @unique
+  name          String?
+  timezone      String    @default("America/Campo_Grande")
+  locale        String    @default("pt-BR")
+  currency      String    @default("BRL")
+  /// Última mensagem recebida do usuário (UTC). Define a janela de 24h do WhatsApp.
+  lastInboundAt DateTime?
+
+  /// Etapa do onboarding. Nada vai para a IA antes de `termsAcceptedAt`.
+  onboardingStep        OnboardingStep @default(NEW)
+  termsVersion          String?
+  termsAcceptedAt       DateTime?
+  weeklySummaryOptIn    Boolean        @default(false)
+  weeklySummaryOptInAt  DateTime?
+  /// Semana ISO (ex.: "2026-W49", no fuso do usuário) do último resumo semanal enviado. Idempotência do cron.
+  weeklySummarySentWeek String?
+
+  /// Família (household). null = usa sozinho.
+  householdId       String?
+  household         Household?        @relation("HouseholdMembers", fields: [householdId], references: [id])
+  householdJoinedAt DateTime?
+  ownedHouseholds   Household[]       @relation("HouseholdOwner")
+  householdInvites  HouseholdInvite[]
+  recurrings        Recurring[]
+  monthlyReports    MonthlyReport[]
+  llmUsages         LlmUsage[]
+  /// Relatório mensal em PDF automático no dia 1 (Pro). Desligável pela tool config_relatorio.
+  monthlyReportEnabled Boolean       @default(true)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  /// Assinatura (espelho do Stripe; a fonte da verdade é o webhook).
+  plan                 Plan               @default(FREE)
+  subscriptionStatus   SubscriptionStatus @default(NONE)
+  stripeCustomerId     String?            @unique
+  stripeSubscriptionId String?            @unique
+  trialEndsAt          DateTime?
+  currentPeriodEnd     DateTime?
+  cancelAtPeriodEnd    Boolean            @default(false)
+  trialReminderSentAt  DateTime?
+
+  expenses       Expense[]
+  incomes        Income[]
+  categoryCache  CategoryCache[]
+  goals          Goal[]
+  webLoginTokens WebLoginToken[]
+  webSessions    WebSession[]
+
+  @@index([householdId])
+  @@map("users")
+}
+
+enum ExpenseCategory {
+  ALIMENTACAO // restaurantes, delivery, lanches
+  MERCADO
+  TRANSPORTE // combustível, app, ônibus, estacionamento
+  MORADIA // aluguel, condomínio, manutenção
+  CONTAS // luz, água, internet, telefone, gás
+  SAUDE
+  EDUCACAO
+  LAZER
+  VESTUARIO
+  ASSINATURAS
+  CUIDADOS_PESSOAIS
+  PETS
+  VIAGEM
+  PRESENTES
+  IMPOSTOS_TAXAS
+  OUTROS
+}
+
+enum IncomeCategory {
+  SALARIO
+  FREELA
+  VENDAS
+  RENDIMENTOS
+  REEMBOLSO
+  PRESENTE
+  OUTROS
+}
+
+enum EntrySource {
+  TEXT
+  AUDIO
+  IMAGE
+  STATEMENT
+  WEB
+  RECURRING
+}
+
+model Expense {
+  id          String          @id @default(cuid())
+  userId      String
+  user        User            @relation(fields: [userId], references: [id])
+  /// Sempre em centavos.
+  amountCents Int
+  category    ExpenseCategory
+  description String
+  /// Momento do gasto (UTC).
+  paidAt      DateTime
+  source      EntrySource     @default(TEXT)
+  /// Oculto para outros membros da família.
+  private     Boolean         @default(false)
+  /// Exclusão lógica.
+  deletedAt   DateTime?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  /// Importação de extrato: FITID (OFX) / identificador do banco.
+  externalId String?
+  /// Importação de extrato: hash de data+valor+descrição (+ocorrência no arquivo).
+  importHash String?
+
+  @@unique([userId, externalId])
+  @@unique([userId, importHash])
+  @@index([userId, paidAt])
+  @@map("expenses")
+}
+
+model Income {
+  id          String         @id @default(cuid())
+  userId      String
+  user        User           @relation(fields: [userId], references: [id])
+  /// Sempre em centavos.
+  amountCents Int
+  category    IncomeCategory
+  description String
+  /// Momento do recebimento (UTC).
+  receivedAt  DateTime
+  source      EntrySource    @default(TEXT)
+  /// Oculto para outros membros da família.
+  private     Boolean        @default(false)
+  /// Exclusão lógica.
+  deletedAt   DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  /// Importação de extrato: FITID (OFX) / identificador do banco.
+  externalId String?
+  /// Importação de extrato: hash de data+valor+descrição (+ocorrência no arquivo).
+  importHash String?
+
+  @@unique([userId, externalId])
+  @@unique([userId, importHash])
+  @@index([userId, receivedAt])
+  @@map("incomes")
+}
+
+enum Plan {
+  FREE
+  PRO
+  FAMILY
+}
+
+enum SubscriptionStatus {
+  NONE
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  UNPAID
+  CANCELED
+  INCOMPLETE
+  INCOMPLETE_EXPIRED
+  PAUSED
+}
+
+/// Eventos do Stripe já processados (idempotência por event.id).
+model StripeEvent {
+  id          String   @id
+  type        String
+  processedAt DateTime @default(now())
+
+  @@map("stripe_events")
+}
+
+enum EntryKind {
+  EXPENSE
+  INCOME
+}
+
+/// Categoria já decidida para uma descrição normalizada (por usuário), para não perguntar à IA de novo.
+model CategoryCache {
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  kind      EntryKind
+  normDesc  String
+  /// Categoria de gasto/receita ou IGNORAR (transferência própria, fatura, investimento).
+  category  String
+  createdAt DateTime  @default(now())
+
+  @@id([userId, kind, normDesc])
+  @@map("category_cache")
+}
+
+/// Meta de gastos: limite mensal por categoria (ou do total, quando `category` é null).
+model Goal {
+  id                String           @id @default(cuid())
+  userId            String
+  user              User             @relation(fields: [userId], references: [id])
+  /// null = limite para o total de gastos do mês.
+  category          ExpenseCategory?
+  monthlyLimitCents Int
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  deletedAt         DateTime?
+
+  @@index([userId])
+  @@map("goals")
+}
+
+/// Link mágico do painel web, enviado no WhatsApp. Guarda só o hash do token; uso único, 15 min.
+model WebLoginToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@map("web_login_tokens")
+}
+
+/// Sessão do painel web (cookie httpOnly). Guarda só o hash do identificador.
+model WebSession {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@map("web_sessions")
+}
+
+/// Família: membros compartilham lançamentos (exceto os privados) e as metas.
+model Household {
+  id        String            @id @default(cuid())
+  /// Dono: quem convida. Se sair, a posse passa ao membro mais antigo.
+  ownerId   String
+  owner     User              @relation("HouseholdOwner", fields: [ownerId], references: [id])
+  members   User[]            @relation("HouseholdMembers")
+  invites   HouseholdInvite[]
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  /// Encerrada quando o último membro sai.
+  deletedAt DateTime?
+
+  @@index([ownerId])
+  @@map("households")
+}
+
+/// Convite de uso único. Guarda só o hash do código.
+model HouseholdInvite {
+  id          String    @id @default(cuid())
+  householdId String
+  household   Household @relation(fields: [householdId], references: [id])
+  codeHash    String    @unique
+  createdById String
+  createdBy   User      @relation(fields: [createdById], references: [id])
+  expiresAt   DateTime
+  usedAt      DateTime?
+  usedById    String?
+  createdAt   DateTime  @default(now())
+
+  @@index([householdId])
+  @@map("household_invites")
+}
+
+enum RecurringStatus {
+  ACTIVE
+  /// O usuário pediu para ignorar: a detecção não reativa nem avisa.
+  IGNORED
+  /// Parou de cobrar (passou da data prevista + tolerância). Volta a ACTIVE se reaparecer.
+  STOPPED
+}
+
+/// Gasto recorrente detectado nos lançamentos (assinaturas, contas, mensalidades).
+model Recurring {
+  id                    String          @id @default(cuid())
+  userId                String
+  user                  User            @relation(fields: [userId], references: [id])
+  /// Chave da série (descrição normalizada, como no cache de categorias).
+  normDesc              String
+  /// Descrição do lançamento mais recente, para exibir.
+  description           String
+  category              ExpenseCategory
+  /// 7 (semanal), 30 (mensal) ou 365 (anual).
+  periodDays            Int
+  /// Valor típico (mediana das ocorrências), em centavos.
+  amountCents           Int
+  /// Valor da cobrança mais recente, em centavos.
+  lastAmountCents       Int
+  occurrences           Int
+  lastSeenAt            DateTime
+  /// Próxima cobrança prevista (meio-dia local).
+  nextAt                DateTime
+  status                RecurringStatus @default(ACTIVE)
+  /// Mudança de preço acima de 10%: valor típico antes da mudança e quando foi vista.
+  previousAmountCents   Int?
+  priceChangedAt        DateTime?
+  priceChangeNotifiedAt DateTime?
+  /// `nextAt` para o qual o lembrete já foi enviado (um aviso por cobrança prevista).
+  reminderSentFor       DateTime?
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  @@unique([userId, normDesc])
+  @@index([status, nextAt])
+  @@map("recurrings")
+}
+
+enum MonthlyReportStatus {
+  SENDING
+  SENT
+  FAILED
+}
+
+/// Relatório mensal enviado pelo cron (idempotência: um por usuário e mês).
+model MonthlyReport {
+  id        String              @id @default(cuid())
+  userId    String
+  user      User                @relation(fields: [userId], references: [id])
+  /// Mês do relatório, "AAAA-MM" (no fuso do usuário).
+  month     String
+  status    MonthlyReportStatus @default(SENDING)
+  attempts  Int                 @default(1)
+  sentAt    DateTime?
+  /// Só o código do erro (ex.: api_error) — nunca dados do usuário.
+  error     String?
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+
+  @@unique([userId, month])
+  @@index([month, status])
+  @@map("monthly_reports")
+}
+
+/// Uma chamada ao modelo (Anthropic): tokens e custo estimado. Retenção de 90 dias.
+/// Na exclusão de conta, `userId` vira null (o custo agregado continua, sem vínculo com a pessoa).
+model LlmUsage {
+  id               String   @id @default(cuid())
+  userId           String?
+  user             User?    @relation(fields: [userId], references: [id])
+  /// chat | receipt | categorize
+  feature          String
+  /// Modelo que de fato respondeu (response.model; pode ser o fallback do servidor).
+  model            String
+  inputTokens      Int      @default(0)
+  outputTokens     Int      @default(0)
+  cacheReadTokens  Int      @default(0)
+  cacheWriteTokens Int      @default(0)
+  /// Custo estimado em micro-dólares (US$ 1 = 1.000.000), inteiro.
+  costMicros       Int
+  createdAt        DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@map("llm_usage")
+}
+
+enum JobRunStatus {
+  RUNNING
+  OK
+  FAILED
+}
+
+/// Execução de um cron (monitored()). Retenção de 90 dias.
+model JobRun {
+  id         String       @id @default(cuid())
+  job        String
+  status     JobRunStatus @default(RUNNING)
+  startedAt  DateTime     @default(now())
+  finishedAt DateTime?
+  durationMs Int?
+  /// Resumo devolvido pelo job (só contagens, nunca dados de usuário).
+  result     Json?
+  /// Mensagem de erro truncada (sem PII).
+  error      String?
+
+  @@index([job, startedAt])
+  @@index([startedAt])
+  @@map("job_runs")
+}
