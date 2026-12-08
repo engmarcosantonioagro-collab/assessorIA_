@@ -6,6 +6,12 @@ export const metadata: Metadata = {
   title: 'Assessoria Financeira',
   description: 'Seu assistente financeiro no WhatsApp',
   robots: { index: false, follow: false },
+  applicationName: 'Assessoria Financeira',
+  // iPhone: "Adicionar à Tela de Início" abre em tela cheia, com este nome embaixo do ícone.
+  appleWebApp: { capable: true, title: 'Assessoria', statusBarStyle: 'default' },
+  formatDetection: { telephone: false },
+  // O Next emite só mobile-web-app-capable; iPhones mais antigos ainda leem a variante da Apple.
+  other: { 'apple-mobile-web-app-capable': 'yes' },
 };
 
 export const viewport: Viewport = {
