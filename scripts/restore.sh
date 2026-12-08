@@ -7,7 +7,7 @@
 #   - .age: decifra com a identidade em BACKUP_AGE_IDENTITY (arquivo da chave privada).
 #   - Por segurança, recusa um banco que já tem tabelas; --force apaga e recria os objetos (pg_restore --clean).
 #   - Pede para digitar o nome do banco antes de mexer (pule com RESTORE_CONFIRM=<nome do banco>, para automação).
-#   - PG_DOCKER_IMAGE: igual ao backup.sh.
+#   - Cliente do Postgres da mesma versão do servidor de destino (local ou via Docker; ver lib-pg.sh).
 #
 # Depois de restaurar: suba o worker com as MESMAS ENCRYPTION_KEY e PHONE_HASH_KEY da época do backup.
 set -euo pipefail
@@ -18,17 +18,10 @@ file="${1:?uso: restore.sh <arquivo.dump[.age]> [--force]}"
 force="${2:-}"
 [[ -f "$file" ]] || { echo "erro: $file não existe" >&2; exit 1; }
 
-pg() {
-  local bin="$1"; shift
-  if command -v "$bin" >/dev/null 2>&1; then
-    "$bin" "$@"
-  elif [[ -n "${PG_DOCKER_IMAGE:-}" ]]; then
-    docker run --rm -i --network host -e DATABASE_URL "$PG_DOCKER_IMAGE" sh -c "$bin \"\$@\"" -- "$@"
-  else
-    echo "erro: $bin não encontrado (instale o cliente do Postgres 16 ou defina PG_DOCKER_IMAGE)" >&2
-    exit 1
-  fi
-}
+# shellcheck source=lib-pg.sh
+source "$(dirname "$0")/lib-pg.sh"
+PG_MAJOR="$(server_major "$DATABASE_URL")"
+
 
 if [[ -f "${file}.sha256" ]]; then
   ( cd "$(dirname "$file")" && shasum -a 256 -c "$(basename "$file").sha256" >/dev/null ) \
