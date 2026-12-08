@@ -150,3 +150,39 @@ jobs:
       - run: pnpm --filter web build
         env:
           NEXT_TELEMETRY_DISABLED: 1
+
+  docker:
+    name: Imagens de deploy (Docker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build do worker
+        run: docker build -f deploy/worker.Dockerfile -t assessoria-worker .
+      - name: Worker carrega o pacote db e tem o CLI do Prisma (release_command)
+        run: |
+          docker run --rm -w /app/apps/worker assessoria-worker \
+            node -e "import('@assessoria/db').then((m) => { if (!m.prisma) process.exit(1); console.log('db ok'); })"
+          docker run --rm assessoria-worker pnpm --filter @assessoria/db exec prisma --version
+      - name: Build do painel
+        run: >
+          docker build -f deploy/web.Dockerfile -t assessoria-web
+          --build-arg WORKER_URL=http://assessoria-worker.internal:3001
+          --build-arg NEXT_PUBLIC_APP_URL=https://app.example.com .
+      - name: Painel serve /termos com os headers de segurança
+        run: |
+          docker run -d --name web -p 3000:3000 assessoria-web
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://localhost:3000/termos && break; sleep 1; done
+          curl -sI http://localhost:3000/termos | tee /tmp/h.txt
+          grep -qi '^content-security-policy:' /tmp/h.txt
+          grep -qi '^strict-transport-security:' /tmp/h.txt
+          ! grep -qi '^x-powered-by:' /tmp/h.txt
+      - name: Redis com senha e noeviction
+        run: |
+          docker build -t assessoria-redis deploy/redis
+          pw=$(openssl rand -hex 16)
+          docker run -d --name redis -e REDIS_PASSWORD="$pw" assessoria-redis
+          for i in $(seq 1 15); do docker exec redis redis-cli -a "$pw" --no-auth-warning ping | grep -q PONG && break; sleep 1; done
+          docker exec redis redis-cli -a "$pw" --no-auth-warning config get maxmemory-policy | grep -qx noeviction
+          # Sem senha, recusa.
+          docker exec redis redis-cli ping | grep -q NOAUTH

@@ -6,6 +6,8 @@ const emptyAsUndefined = <T extends z.ZodType>(schema: T) => z.preprocess((v) =>
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   WORKER_PORT: z.coerce.number().int().positive().default(3001),
+  /** Endereço de escuta. "::" aceita IPv4 e IPv6 (necessário na rede privada do Fly). */
+  WORKER_HOST: z.string().min(1).default('0.0.0.0'),
   REDIS_URL: z.string().url().default('redis://localhost:6379'),
   WHATSAPP_API_VERSION: z.string().default('v21.0'),
   WHATSAPP_PHONE_NUMBER_ID: z.string().min(1),

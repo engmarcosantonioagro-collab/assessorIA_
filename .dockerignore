@@ -1,0 +1,16 @@
+# Contexto mínimo das imagens: nada de segredos, dependências locais ou artefatos.
+.git
+.github
+.claude
+**/node_modules
+**/dist
+**/.next
+**/coverage
+**/*.tsbuildinfo
+.env
+.env.*
+!.env.example
+tmp
+uploads
+backups
+*.log

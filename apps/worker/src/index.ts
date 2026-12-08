@@ -206,7 +206,7 @@ const crons = startCrons({
   },
 });
 
-await app.listen({ port: env.WORKER_PORT, host: '0.0.0.0' });
+await app.listen({ port: env.WORKER_PORT, host: env.WORKER_HOST });
 
 process.on('unhandledRejection', (err) => {
   app.log.error({ err: (err as Error)?.message }, 'unhandledRejection');

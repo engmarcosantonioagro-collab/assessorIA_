@@ -60,6 +60,22 @@ describe('rate limit', () => {
     expect((await from('1.1.1.1')).statusCode).toBe(200);
     expect((await from('2.2.2.2')).statusCode).toBe(429);
   });
+
+  it('com a lista de redes do Fly (fly.worker.toml), acha o cliente direto ou via painel e ignora XFF forjado', async () => {
+    const app = await buildServer({
+      ...base,
+      trustProxy: ['loopback', '172.16.0.0/12', 'fdaa::/16'],
+      globalRateLimit: { max: 1, timeWindow: '1 minute' },
+    });
+    // Direto pelo proxy do Fly: o cliente forja um IP à esquerda, o proxy acrescenta o real.
+    const direct = (xff: string) => app.inject({ method: 'GET', url: '/health', remoteAddress: '172.19.0.5', headers: { 'x-forwarded-for': xff } });
+    // Pelo painel (rede privada): proxy do Fly -> Next -> worker.
+    const viaWeb = (xff: string) => app.inject({ method: 'GET', url: '/health', remoteAddress: 'fdaa:0:1::3', headers: { 'x-forwarded-for': xff } });
+    expect((await direct('9.9.9.9, 200.1.1.1')).statusCode).toBe(200);
+    expect((await direct('8.8.8.8, 200.1.1.1')).statusCode).toBe(429); // forjar outro IP não zera o balde
+    expect((await viaWeb('200.1.1.1, 172.19.0.5')).statusCode).toBe(429); // mesmo cliente, vindo pelo painel
+    expect((await viaWeb('200.2.2.2, 172.19.0.5')).statusCode).toBe(200); // outro cliente pelo painel tem balde próprio
+  });
 });
 
 describe('logs', () => {
