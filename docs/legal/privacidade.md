@@ -39,7 +39,7 @@ Somente o necessário para prestar o Serviço:
   comerciais do provedor.
 - **[PROVEDOR DE TRANSCRIÇÃO]** — transcrição de áudios.
 - **Stripe** — pagamentos e assinaturas.
-- **[PROVEDOR DE HOSPEDAGEM]** — servidores e banco de dados.
+- **Fly.io** — servidores, banco de dados e fila de processamento, em data center em São Paulo (Brasil).
 - **Sentry** — monitoramento de erros, sem telefone, nome, conteúdo de mensagens ou valores.
 
 Membros da sua **família** (plano Família) veem seus lançamentos **não privados** e as metas compartilhadas.
