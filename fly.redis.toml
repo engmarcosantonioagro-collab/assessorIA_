@@ -1,0 +1,25 @@
+# Redis da fila no Fly.io: só rede privada (nenhuma porta pública).
+# Deploy a partir da raiz: fly deploy -c fly.redis.toml
+# Antes: fly volumes create redis_data -a assessoria-redis -r gru -s 1
+#        fly secrets set -a assessoria-redis REDIS_PASSWORD=<senha forte>
+app = "assessoria-redis"
+primary_region = "gru"
+
+[build]
+  dockerfile = "deploy/redis/Dockerfile"
+
+[mounts]
+  source = "redis_data"
+  destination = "/data"
+
+[checks]
+  [checks.redis]
+    type = "tcp"
+    port = 6379
+    interval = "15s"
+    timeout = "2s"
+    grace_period = "10s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

@@ -1,0 +1,52 @@
+# Worker no Fly.io (São Paulo). Deploy a partir da raiz: fly deploy -c fly.worker.toml
+# Os nomes de app são globais no Fly: se "assessoria-worker" estiver em uso, troque aqui, no WORKER_URL do
+# fly.web.toml e no REDIS_URL. Segredos (fly secrets set): ver "Deploy no Fly.io" em smoke-test.md.
+app = "assessoria-worker"
+primary_region = "gru"
+kill_signal = "SIGTERM"
+kill_timeout = "30s"
+
+[build]
+  dockerfile = "deploy/worker.Dockerfile"
+
+[deploy]
+  # Migrations (sempre aditivas) antes de trocar as máquinas. Falhou → o deploy para e a versão antiga segue no ar.
+  release_command = "pnpm --filter @assessoria/db migrate:deploy"
+  strategy = "rolling"
+
+[env]
+  NODE_ENV = "production"
+  WORKER_PORT = "3001"
+  # Rede privada do Fly é IPv6: o painel chega aqui por <app>.internal.
+  WORKER_HOST = "::"
+  # Quem está na frente: o proxy do Fly (rede 172.16/12) e o painel (rede privada fdaa::/16).
+  # Assim o rate limit vê o IP real nas rotas públicas e nas que passam pelo painel, e X-Forwarded-For
+  # forjado não engana (o IP considerado é o primeiro não confiável da direita para a esquerda).
+  TRUST_PROXY = "loopback,172.16.0.0/12,fdaa::/16"
+  DEFAULT_TIMEZONE = "America/Campo_Grande"
+  SENTRY_ENVIRONMENT = "production"
+
+[http_service]
+  internal_port = 3001
+  force_https = true
+  # Crons, fila e heartbeat rodam neste processo: a máquina nunca pode dormir.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 200
+    hard_limit = 250
+
+  [[http_service.checks]]
+    # /health: 503 só com banco ou Redis fora (degradado continua 200).
+    method = "GET"
+    path = "/health"
+    interval = "15s"
+    timeout = "5s"
+    grace_period = "30s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"
