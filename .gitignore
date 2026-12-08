@@ -1,0 +1,30 @@
+node_modules/
+dist/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+.turbo/
+
+# env / segredos
+.env
+.env.*
+!.env.example
+
+# logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# uploads locais (áudios, fotos, extratos, PDFs gerados)
+tmp/
+uploads/
+
+# configuração local do Claude Code (caminhos desta máquina)
+.claude/launch.json
