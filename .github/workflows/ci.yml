@@ -1,0 +1,152 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: 22
+  # Nenhum segredo no CI: os testes geram chaves aleatórias e usam fakes/containers.
+  GITLEAKS_VERSION: 8.30.1
+
+jobs:
+  secrets:
+    name: Segredos (gitleaks, histórico inteiro)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Instala gitleaks (release oficial, checksum conferido)
+        run: |
+          base=https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}
+          f=gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz
+          curl -sSLO "$base/$f" && curl -sSLO "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          grep " $f\$" gitleaks_${GITLEAKS_VERSION}_checksums.txt | sha256sum -c -
+          tar -xzf "$f" gitleaks
+      - run: ./gitleaks git --no-banner --redact -v
+
+  unit:
+    name: Typecheck + testes unitários (cobertura)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -r typecheck
+      - name: Testes do worker com limites de cobertura
+        run: pnpm --filter worker test:coverage
+      - name: Resumo da cobertura
+        if: always()
+        run: |
+          f=apps/worker/coverage/coverage-summary.json
+          [ -f "$f" ] && node -e '
+            const t = require("./'"$f"'").total;
+            const row = (k) => `| ${k} | ${t[k].pct}% |`;
+            console.log(["| Métrica | Cobertura |", "|---|---|", ...["lines","statements","functions","branches"].map(row)].join("\n"));
+          ' >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-worker
+          path: apps/worker/coverage
+          retention-days: 14
+
+  integration:
+    name: Integração (Testcontainers)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Docker já vem no runner ubuntu-latest; o global-setup sobe Postgres 16 e Redis 7.
+      - run: pnpm --filter worker test:integration
+
+  migrations:
+    name: Migrations (aditivas, sem drift)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: shadow
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ci" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/app
+      SHADOW_DATABASE_URL: postgresql://ci:ci@localhost:5432/shadow
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Sem DROP/RENAME e sem editar migrations antigas
+        run: bash scripts/check-migrations.sh "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}"
+      - name: schema.prisma bate com as migrations (sem drift)
+        working-directory: packages/db
+        run: |
+          pnpm exec prisma migrate diff \
+            --from-migrations prisma/migrations \
+            --to-schema-datamodel prisma/schema.prisma \
+            --shadow-database-url "$SHADOW_DATABASE_URL" \
+            --exit-code \
+            || { echo "::error::schema.prisma mudou sem migration. Rode: pnpm db:migrate --name <nome>"; exit 1; }
+      - name: Migrations aplicam do zero
+        working-directory: packages/db
+        run: pnpm exec prisma migrate deploy
+      - name: Backup → restore (ida e volta)
+        run: |
+          psql "$DATABASE_URL" -c "insert into users (id, \"phoneEnc\", \"phoneHash\", \"updatedAt\") values ('ci-user', 'x', 'ci-hash', now())"
+          BACKUP_KEEP_DAYS=0 scripts/backup.sh /tmp/backups
+          psql "$SHADOW_DATABASE_URL" -c 'create database restored'
+          f=$(ls /tmp/backups/assessoria-*.dump)
+          export RESTORED=postgresql://ci:ci@localhost:5432/restored
+          DATABASE_URL=$RESTORED RESTORE_CONFIRM=restored scripts/restore.sh "$f"
+          test "$(psql "$RESTORED" -Atc 'select count(*) from users')" = 1
+          # Banco já com tabelas: sem --force, recusa.
+          if DATABASE_URL=$RESTORED RESTORE_CONFIRM=restored scripts/restore.sh "$f"; then exit 1; fi
+          DATABASE_URL=$RESTORED RESTORE_CONFIRM=restored scripts/restore.sh "$f" --force
+
+  web:
+    name: Build do painel
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web build
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
