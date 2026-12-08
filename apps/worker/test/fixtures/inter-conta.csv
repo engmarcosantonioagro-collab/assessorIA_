@@ -1,0 +1,10 @@
+Extrato Conta Corrente 
+Conta ;0000000-0
+Período ;01/11/2026 a 30/11/2026
+Saldo ;2.345,67
+
+Data Lançamento;Histórico;Descrição;Valor;Saldo
+05/11/2026;Pix recebido;Cliente Exemplo;1.250,00;3.595,67
+06/11/2026;Compra no debito;Posto Estrada Real;-210,45;3.385,22
+07/11/2026;Pagamento efetuado;Conta de Luz Energia;-189,90;3.195,32
+08/11/2026;Pix enviado;Academia Corpo Ativo;-99,00;3.096,32
