@@ -81,7 +81,7 @@ Público: Brasil. Idioma **pt-BR**, moeda **BRL**. Toda mensagem ao usuário é 
 Em todo PR e push na `main`: typecheck + testes unitários com cobertura (falha abaixo dos limites do
 `vitest.config.ts`; relatório como artefato), integração com Testcontainers, migrations (`scripts/check-migrations.sh`
 barra DROP/RENAME/troca de tipo e edição de migration antiga; `prisma migrate diff --exit-code` barra schema sem
-migration) e build do painel. Comportamento que depende de constraint/FK/transação/concorrência real ganha teste
+migration), build do painel e build/checagem das imagens de deploy (`deploy/`). Comportamento que depende de constraint/FK/transação/concorrência real ganha teste
 `*.int.test.ts`; o resto fica no banco falso.
 
 ## Comandos
@@ -142,6 +142,8 @@ docs/billing.md          # setup do Stripe e texto dos templates do WhatsApp
 docs/legal/              # termos.md e privacidade.md (renderizados em /termos e /privacidade; `<!-- RASCUNHO -->` = aviso)
 scripts/                 # check-migrations.sh (CI), backup.sh / restore.sh (pg_dump custom + sha256 + age), check-launch.sh
 smoke-test.md            # runbook de lançamento, smoke test pós-deploy e rollback
+deploy/ + fly.*.toml     # imagens Docker (worker, web, redis) e Fly.io em gru; worker com UMA máquina (crons);
+                         #   passo a passo em docs/deploy-fly.md
   web/                   # Next.js App Router: /entrar, / (resumo), /lancamentos, /metas, /termos, /privacidade (públicas); ?mes=AAAA-MM; proxy /web/* → worker
                          #   sem banco: `pnpm --filter worker dev:web-mock` + `pnpm --filter web dev`
 packages/

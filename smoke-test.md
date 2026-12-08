@@ -23,8 +23,8 @@ prints com dados pessoais em issues ou no chat do time: identifique sempre pelo 
         `TRANSCRIPTION_*`, `SENTRY_DSN`, `ADMIN_ALERT_WEBHOOK_URL`, `DEADMAN_PING_URL`.
 - [ ] `NODE_ENV=production`. O worker **recusa subir** se `APP_URL`/`TERMS_URL`/`PRIVACY_URL` não forem https
       públicos, se faltar `STRIPE_WEBHOOK_SECRET` ou se a chave do Stripe for de teste.
-- [ ] `TRUST_PROXY` configurado com o número de proxies à frente do worker (load balancer = 1). Sem isso, o
-      rate limit enxerga só o IP do proxy e todo mundo divide o mesmo limite.
+- [ ] `TRUST_PROXY` configurado com os proxies à frente do worker (no Fly.io já vem no `fly.worker.toml`). Sem
+      isso, o rate limit enxerga só o IP do proxy e todo mundo divide o mesmo limite.
 - [ ] `WORKER_URL` do painel aponta para o worker pela **rede interna**. O worker não precisa (nem deve) aceitar
       `/web/*` direto da internet; só `/webhook`, `/stripe/webhook` e `/health` são públicos.
 - [ ] Banco: Postgres 16 gerenciado, com backup automático do provedor (PITR) **e** `scripts/backup.sh` agendado
@@ -59,11 +59,13 @@ prints com dados pessoais em issues ou no chat do time: identifique sempre pelo 
    ```bash
    DATABASE_URL=… BACKUP_AGE_RECIPIENT=age1… scripts/backup.sh /backups
    ```
-3. Migrations (sempre aditivas, então o código antigo continua funcionando com o schema novo):
+3. Migrations (sempre aditivas, então o código antigo continua funcionando com o schema novo). No Fly.io o
+   `release_command` do worker já roda isto antes de trocar a máquina; fora dele:
    ```bash
    pnpm --filter db migrate:deploy
    ```
-4. Suba o worker (uma instância por vez se houver mais de uma) e depois o painel.
+4. Suba o worker e depois o painel. O worker roda com **uma máquina só** (os crons ficam nele). Passo a passo
+   no Fly.io, inclusive a primeira subida: [docs/deploy-fly.md](docs/deploy-fly.md).
 5. Confira os logs de boot: sem erro de env e com a linha de cron agendado para cada job.
 
 ---
@@ -118,7 +120,7 @@ prints com dados pessoais em issues ou no chat do time: identifique sempre pelo 
 
 ## 4. Rollback
 
-1. **Código:** volte para a imagem/commit anterior. As migrations são aditivas, então o código antigo roda com o
+1. **Código:** volte para a imagem/commit anterior (no Fly.io: seção *Rollback* de `docs/deploy-fly.md`). As migrations são aditivas, então o código antigo roda com o
    schema novo. Não reverta migrations.
 2. **Dados** (último caso, por exemplo corrupção):
    - Restaure em um banco **novo**: `scripts/restore.sh <arquivo>`.
@@ -134,7 +136,7 @@ prints com dados pessoais em issues ou no chat do time: identifique sempre pelo 
 
 | O quê | Onde | Responsável |
 |---|---|---|
-| Hospedagem / banco / Redis | [PROVEDOR] | [NOME] |
+| Hospedagem / banco / Redis | Fly.io (fly.io/dashboard) | [NOME] |
 | Meta Business / WhatsApp | business.facebook.com | [NOME] |
 | Stripe | dashboard.stripe.com | [NOME] |
 | Anthropic Console | console.anthropic.com | [NOME] |
