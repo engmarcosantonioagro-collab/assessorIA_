@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api, ApiError, type Me } from '../lib/api';
+import { isInstalledApp, tokenFromLink } from '../lib/login-link';
 import { monthLabel, shiftMonth } from '../lib/format';
 
 interface ShellCtx {
@@ -105,6 +106,31 @@ export function AppShell({ children }: { children: ReactNode }) {
 }
 
 export function LoggedOut({ message }: { message?: string }) {
+  const [installed, setInstalled] = useState(false);
+  const [link, setLink] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => setInstalled(isInstalledApp()), []);
+
+  async function enter(e: React.FormEvent) {
+    e.preventDefault();
+    const token = tokenFromLink(link);
+    if (!token) {
+      setError('Isso não parece o link do painel. Copie o link inteiro da mensagem do WhatsApp.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await api('/auth/consume', { method: 'POST', body: { token } });
+      window.location.replace('/');
+    } catch {
+      setError('Esse link expirou ou já foi usado. Mande painel de novo no WhatsApp.');
+      setBusy(false);
+    }
+  }
+
   return (
     <main className="center narrow">
       <h1>🔐 Entrar no painel</h1>
@@ -112,6 +138,32 @@ export function LoggedOut({ message }: { message?: string }) {
       <p>
         Mande <strong>painel</strong> para o nosso WhatsApp. Você recebe um link de acesso que vale por 15 minutos.
       </p>
+      <form onSubmit={enter} className="paste-link">
+        <p className="muted">
+          {installed
+            ? 'No app, o link abre no navegador. Para entrar aqui: toque e segure o link no WhatsApp, copie e cole abaixo.'
+            : 'O link abriu em outro lugar? Copie o link da mensagem e cole aqui.'}
+        </p>
+        <label>
+          Link de acesso
+          <input
+            // Texto livre: aceita a mensagem inteira copiada do WhatsApp, não só a URL.
+            type="text"
+            inputMode="url"
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+            placeholder="https://…/entrar#t=…"
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            required
+          />
+        </label>
+        {error && <p className="alert">{error}</p>}
+        <button type="submit" className="primary block" disabled={busy}>
+          {busy ? 'Entrando…' : 'Entrar'}
+        </button>
+      </form>
     </main>
   );
 }
