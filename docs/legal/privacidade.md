@@ -37,7 +37,7 @@ Somente o necessário para prestar o Serviço:
 - **Anthropic** (IA) — interpretação de mensagens, leitura de comprovantes e categorização de lançamentos de
   extratos. O conteúdo é enviado para processamento e não é usado para treinar modelos, conforme os termos
   comerciais do provedor.
-- **[PROVEDOR DE TRANSCRIÇÃO]** — transcrição de áudios.
+- **Groq** — transcrição de áudios, configurado para não reter os áudios nem as transcrições.
 - **Stripe** — pagamentos e assinaturas.
 - **Fly.io** — servidores, banco de dados e fila de processamento, em data center em São Paulo (Brasil).
 - **Sentry** — monitoramento de erros, sem telefone, nome, conteúdo de mensagens ou valores.
@@ -47,7 +47,7 @@ Não vendemos dados pessoais.
 
 ## 4. Transferência internacional
 
-Alguns operadores (Meta, Anthropic, Stripe, Sentry, [OUTROS]) processam dados fora do Brasil, especialmente nos
+Alguns operadores (Meta, Anthropic, Groq, Stripe, Sentry, [OUTROS]) processam dados fora do Brasil, especialmente nos
 Estados Unidos. A transferência ocorre para execução do contrato e com cláusulas contratuais e garantias
 adequadas (art. 33 da LGPD).
 
