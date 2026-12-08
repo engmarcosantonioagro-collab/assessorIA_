@@ -1,0 +1,43 @@
+{
+  "name": "@assessoria/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "dev:web-mock": "tsx scripts/dev-web-mock.ts",
+    "test:coverage": "vitest run --coverage",
+    "test:integration": "vitest run --config vitest.integration.config.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
+    "@assessoria/db": "workspace:*",
+    "@fastify/rate-limit": "^10.3.0",
+    "@sentry/node": "^10",
+    "bullmq": "^5.81.6",
+    "fastify": "^5.12.8",
+    "ioredis": "^5.11.1",
+    "luxon": "^3.7.2",
+    "node-cron": "^4.6.0",
+    "pdfkit": "^0.17",
+    "stripe": "^23.2.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@testcontainers/postgresql": "^12.2.2",
+    "@testcontainers/redis": "^12.2.2",
+    "@types/luxon": "^3.7.6",
+    "@types/node": "^22.10.0",
+    "@types/pdfkit": "^0.17.7",
+    "@vitest/coverage-v8": "3.2.7",
+    "testcontainers": "^12.2.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^3.0.0"
+  }
+}
