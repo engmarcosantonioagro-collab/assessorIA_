@@ -145,6 +145,8 @@ smoke-test.md            # runbook de lançamento, smoke test pós-deploy e roll
 deploy/ + fly.*.toml     # imagens Docker (worker, web, redis) e Fly.io em gru; worker com UMA máquina (crons);
                          #   passo a passo em docs/deploy-fly.md
   web/                   # Next.js App Router: /entrar, / (resumo), /lancamentos, /metas, /termos, /privacidade (públicas); ?mes=AAAA-MM; proxy /web/* → worker
+                         #   PWA instalável: app/manifest.ts + ícones gerados (app/icon.tsx, apple-icon.tsx); sem service worker
+                         #   (nada financeiro em cache); no app do iPhone (sem cookies do Safari) o login aceita colar o link
                          #   sem banco: `pnpm --filter worker dev:web-mock` + `pnpm --filter web dev`
 packages/
   db/prisma/schema.prisma
