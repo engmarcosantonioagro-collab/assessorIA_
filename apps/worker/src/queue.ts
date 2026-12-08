@@ -6,7 +6,8 @@ export const INBOUND_QUEUE = 'inbound';
 
 export function createRedis(url: string): Redis {
   // BullMQ exige maxRetriesPerRequest = null nas conexões de worker.
-  return new Redis(url, { maxRetriesPerRequest: null });
+  // family: 0 resolve IPv4 e IPv6 (o ioredis usa só IPv4 por padrão; a rede privada do Fly é IPv6).
+  return new Redis(url, { maxRetriesPerRequest: null, family: 0 });
 }
 
 /** jobId derivado do message.id: a Meta reenvia o mesmo webhook, e o BullMQ ignora jobId repetido. */
