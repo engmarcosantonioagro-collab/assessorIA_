@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api, ApiError, type Me } from '../lib/api';
 import { isInstalledApp, tokenFromLink } from '../lib/login-link';
+import { Logo } from './Logo';
 import { monthLabel, shiftMonth } from '../lib/format';
 
 interface ShellCtx {
@@ -133,7 +134,11 @@ export function LoggedOut({ message }: { message?: string }) {
 
   return (
     <main className="center narrow">
-      <h1>🔐 Entrar no painel</h1>
+      <div className="brand-mark">
+        <Logo size={56} />
+        <span>Assessoria Financeira</span>
+      </div>
+      <h1>Entrar no painel</h1>
       {message && <p className="alert">{message}</p>}
       <p>
         Mande <strong>painel</strong> para o nosso WhatsApp. Você recebe um link de acesso que vale por 15 minutos.
