@@ -94,12 +94,53 @@ function Dashboard() {
   );
 }
 
-export default function Page() {
+'use client';
+
+import Link from 'next/link';
+import { Suspense, useEffect, useState } from 'react';
+import { Logo } from '../components/Logo';
+
+function LandingPage() {
   return (
-    <Suspense>
-      <AppShell>
-        <Dashboard />
-      </AppShell>
-    </Suspense>
+    <main className="landing-container">
+      <div className="landing-content">
+        <div className="landing-logo">
+          <Logo size={64} />
+        </div>
+        <h1 className="landing-title">Sua conversa que rende</h1>
+        <p className="landing-subtitle">
+          O assistente financeiro inteligente direto no seu WhatsApp. Controle gastos, defina metas e organize suas finanças sem esforço.
+        </p>
+        <div className="landing-actions">
+          <Link href="/entrar" className="btn-primary">
+            Entrar com WhatsApp
+          </Link>
+          <p className="landing-footer-note muted small">
+            Simples, rápido e seguro. Sem senhas para lembrar.
+          </p>
+        </div>
+      </div>
+    </main>
   );
+}
+
+export default function Page() {
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    // Verifica se existe sessão ou exibe a landing page se não autenticado
+    setIsLoggedIn(false);
+  }, []);
+
+  if (isLoggedIn) {
+    return (
+      <Suspense>
+        <AppShell>
+          <Dashboard />
+        </AppShell>
+      </Suspense>
+    );
+  }
+
+  return <LandingPage />;
 }

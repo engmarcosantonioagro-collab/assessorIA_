@@ -151,3 +151,14 @@ button:disabled { opacity: 0.55; cursor: default; }
 
 /* Marca na tela de entrar */
 .brand-mark { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; font-weight: 600; font-size: 1.1rem; }
+
+/* Tela de abertura minimalista */
+.landing-container { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--bg); }
+.landing-content { max-width: 440px; width: 100%; text-align: center; display: flex; flex-direction: column; align-items: center; }
+.landing-logo { margin-bottom: 24px; }
+.landing-title { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 12px; color: var(--text-primary); }
+.landing-subtitle { font-size: 1.05rem; color: var(--text-secondary); line-height: 1.5; margin-bottom: 36px; }
+.landing-actions { width: 100%; display: flex; flex-direction: column; gap: 16px; }
+.btn-primary { display: inline-flex; align-items: center; justify-content: center; width: 100%; background: var(--accent); color: #ffffff; font-weight: 600; padding: 14px 20px; border-radius: 12px; text-decoration: none; transition: opacity 0.2s; }
+.btn-primary:hover { opacity: 0.9; }
+.landing-footer-note { margin-top: 8px; }
