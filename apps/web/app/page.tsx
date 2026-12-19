@@ -128,9 +128,14 @@ export default function Page() {
   const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
 
   useEffect(() => {
-    // Verifica se existe sessão ou exibe a landing page se não autenticado
-    setIsLoggedIn(false);
+    api<{ id: string }>('/me')
+      .then(() => setIsLoggedIn(true))
+      .catch(() => setIsLoggedIn(false));
   }, []);
+
+  if (isLoggedIn === null) {
+    return <p className="muted" style={{ padding: '2rem', textAlign: 'center' }}>Carregando…</p>;
+  }
 
   if (isLoggedIn) {
     return (
