@@ -5,6 +5,16 @@ Assistente financeiro pessoal no WhatsApp. O usuário registra gastos e receitas
 áudio, foto (comprovante/nota) ou extrato (OFX/CSV)**. Recursos: metas, lançamentos recorrentes,
 contas compartilhadas em família, painel web e relatório PDF mensal.
 
+### Funções Disponíveis no Aplicativo Bolso
+1. **Registro de Gastos e Receitas**: Adicionar despesas ou entradas financeiras por texto livre, áudio, fotos de comprovantes ou importação de extratos (OFX/CSV).
+2. **Gerenciamento de Lançamentos**: Listar, atualizar, excluir e filtrar gastos e receitas por período, categoria ou membros da família.
+3. **Metas Financeiras**: Definir e acompanhar metas de economia ou limite de gastos.
+4. **Lançamentos Recorrentes**: Detecção e gerenciamento de despesas e receitas recorrentes (como assinaturas e contas fixas).
+5. **Contas Compartilhadas em Família**: Painel e visualização integrada de lançamentos familiares com controle de privacidade (itens privados vs. visíveis).
+6. **Relatórios e Resumos**: Geração de relatório PDF mensal, resumos semanais automáticos e consulta de saldo/extrato.
+7. **Painel Web (Dashboard)**: Visualização web em Next.js (App Router) para acompanhar o resumo financeiro, lançamentos, metas, termos de uso e privacidade, com login seguro via link mágico.
+8. **Cobrança e Assinaturas**: Integração com Stripe para gestão de planos pagos e período de testes (trial).
+
 Público: Brasil. Idioma **pt-BR**, moeda **BRL**. Toda mensagem ao usuário é em português.
 
 ## Stack
